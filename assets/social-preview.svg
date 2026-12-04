@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <title>RunInvisible social preview</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.18" cy="0.3" r="0.55">
+      <stop offset="0" stop-color="#4F46E5" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.9" cy="0.95" r="0.6">
+      <stop offset="0" stop-color="#06B6D4" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#06B6D4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- background -->
+  <rect width="1280" height="640" fill="#0B1020"/>
+  <rect width="1280" height="640" fill="url(#glowA)"/>
+  <rect width="1280" height="640" fill="url(#glowB)"/>
+
+  <!-- faint ghost console windows in the background -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="14 12" stroke-linecap="round">
+    <rect x="860" y="-40" width="460" height="250" rx="22" stroke-opacity="0.06"/>
+    <rect x="1010" y="420" width="360" height="220" rx="22" stroke-opacity="0.05"/>
+  </g>
+
+  <!-- logo -->
+  <g transform="translate(96 170) scale(1.171875)">
+    <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+    <rect x="40" y="60" width="176" height="136" rx="20" fill="none" stroke="#FFFFFF" stroke-opacity="0.5"
+          stroke-width="8" stroke-dasharray="20 13" stroke-linecap="round"/>
+    <polyline points="82,102 114,128 82,154" fill="none" stroke="#FFFFFF" stroke-width="17"
+              stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="132" y1="154" x2="176" y2="154" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="17"
+          stroke-linecap="round"/>
+  </g>
+
+  <!-- text -->
+  <g font-family="'Segoe UI Variable Display', 'Segoe UI', sans-serif">
+    <text x="470" y="262" font-size="96" font-weight="700" fill="#FFFFFF" letter-spacing="-1">RunInvisible</text>
+    <text x="474" y="326" font-size="32" fill="#CBD5E1">Run scripts and console programs on Windows</text>
+    <text x="474" y="368" font-size="32" fill="#CBD5E1">without a console window flashing up.</text>
+
+    <g font-size="22" font-weight="600" fill="#E0E7FF">
+      <rect x="474" y="406" width="196" height="44" rx="22" fill="#4F46E5" fill-opacity="0.28" stroke="#818CF8" stroke-opacity="0.6"/>
+      <text x="572" y="435" text-anchor="middle">No console flash</text>
+      <rect x="684" y="406" width="140" height="44" rx="22" fill="#4F46E5" fill-opacity="0.28" stroke="#818CF8" stroke-opacity="0.6"/>
+      <text x="754" y="435" text-anchor="middle">Exit codes</text>
+      <rect x="838" y="406" width="214" height="44" rx="22" fill="#0891B2" fill-opacity="0.28" stroke="#22D3EE" stroke-opacity="0.6"/>
+      <text x="945" y="435" text-anchor="middle">PowerShell 7 &amp; 5.1</text>
+      <rect x="1066" y="406" width="118" height="44" rx="22" fill="#0891B2" fill-opacity="0.28" stroke="#22D3EE" stroke-opacity="0.6"/>
+      <text x="1125" y="435" text-anchor="middle">Signed</text>
+    </g>
+
+    <text x="474" y="530" font-size="24" fill="#94A3B8">github.com/vdepagter/RunInvisible</text>
+  </g>
+</svg>
