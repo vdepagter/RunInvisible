@@ -16,7 +16,7 @@
 ![Code signed](https://img.shields.io/badge/code%20signed-Certum-2EA44F?style=flat-square&logo=keepassxc&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-2EA44F?style=flat-square)
 
-[Install](#install) · [Usage](#usage) · [Options](#launcher-options) · [Migrating from VBScript](#migrating-from-invisiblevbs--runinvisiblevbs) · [Building](#building-and-signing)
+[Install](#install) · [Usage](#usage) · [Options](#launcher-options) · [Migrating from VBScript](#migrating-from-invisiblevbs) · [Building](#building-and-signing)
 
 </div>
 
@@ -202,7 +202,7 @@ Every error is also written to the **Application event log**, source `RunInvisib
 - **GUI windows still show.** Only the console is hidden. A message box, form or browser the script opens appears as usual.
 - **Command-line length.** Windows limits a whole command line to 32,767 characters, and longer ones never reach RunInvisible: Windows refuses to start it. RunInvisible adds the PowerShell or cmd.exe wrapper and full paths, so the limit for your arguments is a little lower (and 8,191 characters through `cmd.exe`). Pass file paths, not data.
 
-## Migrating from `invisible.vbs` / `runInvisible.vbs`
+## Migrating from `invisible.vbs`
 
 | | Before | After |
 | :--- | :--- | :--- |
