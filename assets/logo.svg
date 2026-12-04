@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>RunInvisible</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+  </defs>
+  <!-- background tile -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <!-- the console window that never shows up: a dashed ghost outline -->
+  <rect x="40" y="60" width="176" height="136" rx="20" fill="none" stroke="#FFFFFF" stroke-opacity="0.5"
+        stroke-width="8" stroke-dasharray="20 13" stroke-linecap="round"/>
+  <!-- prompt chevron -->
+  <polyline points="82,102 114,128 82,154" fill="none" stroke="#FFFFFF" stroke-width="17"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- fading cursor -->
+  <line x1="132" y1="154" x2="176" y2="154" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="17"
+        stroke-linecap="round"/>
+</svg>
