@@ -5,8 +5,8 @@
 // PowerShell scripts, and batch files completely hidden without console flashes
 // or focus disruptions.
 //
-// Inspired by runInvisible.vbs from Cisco ASA; a native successor that is free of
-// VBScript deprecation warnings.
+// Inspired by the invisible.vbs launcher of Cisco ASDM; a native successor that is free
+// of VBScript deprecation warnings.
 //
 // - Windows GUI subsystem (/target:winexe): Windows never creates a console for it,
 //   and the child is started with CREATE_NO_WINDOW, so nothing flashes or steals focus.
@@ -59,7 +59,6 @@ namespace RunInvisible
     {
         public bool Wait = true;
         public PowerShellPreference PowerShell = PowerShellPreference.Auto;
-        public bool Interactive;
         public string WorkingDirectory;
         public string StdOut;
         public string StdErr;
@@ -133,7 +132,6 @@ namespace RunInvisible
                     case "pwsh": o.PowerShell = PowerShellPreference.ForcePwsh; break;
                     case "powershell":
                     case "winps": o.PowerShell = PowerShellPreference.ForceWinPowerShell; break;
-                    case "interactive": o.Interactive = true; break;
                     case "append": o.Append = true; break;
                     case "install": o.Install = true; break;
                     case "uninstall": o.Uninstall = true; break;
@@ -195,8 +193,13 @@ namespace RunInvisible
                     : o.PowerShell;
 
                 exe = ResolvePowerShellExe(pref);
-                commandArgs = "-NoProfile " + (o.Interactive ? "" : "-NonInteractive ")
-                    + "-ExecutionPolicy Bypass -File " + Quote(script);
+                // -NonInteractive: a console prompt (Read-Host, PowerShell 7's Get-Credential) can't
+                // be answered in a console nobody sees and would wait forever. GUI prompts still show.
+                commandArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + Quote(script);
+                if (Path.GetFileName(exe).Equals("powershell.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    RemovePowerShell7ModulePaths();
+                }
                 string rest = rawArgString ?? JoinArgs(args, false);
                 if (rest.Length > 0) commandArgs += " " + rest;
             }
@@ -286,6 +289,23 @@ namespace RunInvisible
                 sb.Append(forCmd ? EscapeForCmd(a) : EscapeArgument(a));
             }
             return sb.ToString();
+        }
+
+        // Started from PowerShell 7, RunInvisible inherits a PSModulePath that lists PowerShell 7's
+        // module folders first. Windows PowerShell then loads PowerShell 7's versions of built-in
+        // modules and fails ("module could not be loaded"). Drop those folders before starting it,
+        // as PowerShell 7 itself does when it starts powershell.exe.
+        static void RemovePowerShell7ModulePaths()
+        {
+            string value = Environment.GetEnvironmentVariable("PSModulePath");
+            if (string.IsNullOrEmpty(value)) return;
+            Regex ps7 = new Regex(@"(^|\\)PowerShell\\(\d+(\.\d+)*\\)?Modules\\?$", RegexOptions.IgnoreCase);
+            List<string> keep = new List<string>();
+            foreach (string entry in value.Split(';'))
+            {
+                if (entry.Trim().Length > 0 && !ps7.IsMatch(entry.Trim())) keep.Add(entry);
+            }
+            Environment.SetEnvironmentVariable("PSModulePath", string.Join(";", keep.ToArray()));
         }
 
         static PowerShellPreference DetectScriptPowerShellPreference(string scriptPath)

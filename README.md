@@ -32,7 +32,7 @@ Yet that is exactly what happens when a scheduled task, logon script or shortcut
 
 ### Inspiration
 
-The idea comes from **`runInvisible.vbs` from Cisco ASA**: a few lines of VBScript that call `WScript.Shell.Run` with window style `0` so that scripts run without a visible window. The same trick has been copied into countless `invisible.vbs` files since.
+I first saw the trick in **Cisco ASDM**, whose launcher shortcut runs `wscript.exe invisible.vbs run.bat` so that starting ASDM doesn't flash a command prompt. `invisible.vbs` hands its argument to `WScript.Shell.Run` with window style `0` (hidden). Where those few lines first appeared is hard to say: the same script, usually called `invisible.vbs`, turns up in countless forum answers, gists and admin toolkits.
 
 VBScript is now deprecated on Windows 11 and Windows Server (Windows logs a `VBScriptDeprecationAlert`, event ID 4096, each time it runs) and is on its way to being removed. RunInvisible does the same job as a native, signed executable, and adds the things the VBScript never did: exit codes for Task Scheduler, correct argument quoting, choosing between PowerShell 7 and Windows PowerShell, and output redirection.
 
@@ -41,7 +41,7 @@ VBScript is now deprecated on Windows 11 and Windows Server (Windows logs a `VBS
 - 🫥 **Truly invisible**: GUI-subsystem binary (`/target:winexe`) starting the child with `CREATE_NO_WINDOW`, so no console host, no flash, no focus theft.
 - 🔁 **Exit codes pass through**: waits for the child and returns its exit code, so Task Scheduler and RMM tools see real success or failure. `--no-wait` for fire-and-forget.
 - 🧠 **Picks the right PowerShell**: prefers PowerShell 7 (`pwsh.exe`), honours `#Requires -PSEdition`/`-Version` in the script, and falls back to Windows PowerShell 5.1.
-- 🙅 **Never hangs on a prompt**: scripts run with `-NonInteractive`, so `Read-Host` or a confirmation can't wait forever for a keyboard nobody can see.
+- 🙅 **Never hangs on a prompt**: scripts run with `-NonInteractive`, so `Read-Host` or a confirmation can't wait forever for a keyboard nobody can see. GUI prompts, such as Windows PowerShell's `Get-Credential` dialog or a message box, still show.
 - 📜 **Runs scripts directly**: `.ps1`, `.bat` and `.cmd` get the right wrapper; anything else is started as-is.
 - 🧷 **Arguments survive**: quoted the way the target parses them: `CommandLineToArgvW` rules for programs and PowerShell, cmd.exe rules for batch files (so `&`, `|` and friends stay text).
 - 📝 **Output to a file**: `--stdout` / `--stderr` (and `--append`), even with `--no-wait`.
@@ -57,7 +57,7 @@ Grab `RunInvisible.exe` from the [latest release](https://github.com/vdepagter/R
 Get-AuthenticodeSignature .\RunInvisible.exe | Format-List Status, SignerCertificate, TimeStamperCertificate
 ```
 
-`Status` should be `Valid`, signed by *Open Source Developer Valentijn …*. You can find out the rest yourself. 😉
+`Status` should be `Valid`, signed by *Open Source Developer Valentijn …*.
 
 Then either use it from wherever you like, or install it:
 
@@ -134,7 +134,6 @@ Options go **before** the target. Each can be written as `--name`, `-name` or `/
 | `--no-wait` | Start the child and exit at once with code `0`. Alias: `--nowait`. |
 | `--pwsh` | Run `.ps1` scripts with PowerShell 7+ (`pwsh.exe`). |
 | `--powershell` | Run `.ps1` scripts with Windows PowerShell 5.1 (`powershell.exe`). Alias: `--winps`. |
-| `--interactive` | Leave out `-NonInteractive` for `.ps1` scripts. Only useful for a script that shows its own GUI prompts, such as `Get-Credential` in Windows PowerShell. |
 | `--cwd <folder>` | Start the child in this folder. Aliases: `--working-dir`, `--workdir`. |
 | `--stdout <file>` | Write the child's standard output to a file. |
 | `--stderr <file>` | Write the child's error output to a file. The same file as `--stdout` gets both, in order. |
@@ -155,7 +154,7 @@ Paths in `--cwd`, `--stdout` and `--stderr` may contain environment variables (`
 | `.exe` or other, given by path | Directly, with the arguments | The program's folder |
 | Program name only (e.g. `robocopy.exe`) | Directly, found on `PATH` | The folder RunInvisible was started in |
 
-`--cwd` overrides the working directory in every case. `cmd.exe /d` skips any AutoRun commands, so a batch file runs the same everywhere.
+`--cwd` overrides the working directory in every case. `cmd.exe /d` skips any AutoRun commands, so a batch file runs the same everywhere. Before a script runs in Windows PowerShell, PowerShell 7's module folders are taken out of `PSModulePath` (as PowerShell 7 does itself), so built-in modules still load when RunInvisible is started from PowerShell 7.
 
 ### How arguments are passed
 
@@ -197,7 +196,7 @@ Every error is also written to the **Application event log**, source `RunInvisib
 
 ## Things to know
 
-- **Prompts don't wait.** There is no console to type in. `.ps1` scripts run with `-NonInteractive`, so `Read-Host` returns nothing or fails instead of waiting forever. A batch file's `pause` or `set /p`, or a program asking `[Y/N]`, still waits, unless you redirect output: with `--stdout`/`--stderr` the child's input is `NUL`, so a prompt reads end-of-input. Better still, use `-Force`, `-Confirm:$false` or parameters.
+- **Console prompts don't wait.** There is no console to type in. `.ps1` scripts run with `-NonInteractive`, so `Read-Host` returns nothing and PowerShell 7's `Get-Credential` fails, instead of waiting forever. GUI prompts aren't affected: Windows PowerShell's `Get-Credential` dialog, message boxes and forms show as usual. A batch file's `pause` or `set /p`, or a program asking `[Y/N]`, still waits, unless you redirect output: with `--stdout`/`--stderr` the child's input is `NUL`, so a prompt reads end-of-input. Better still, use `-Force`, `-Confirm:$false` or parameters.
 - **Redirect with options, not `>`.** `RunInvisible.exe script.ps1 > out.txt` doesn't capture anything, because RunInvisible has no console output of its own. Use `--stdout`/`--stderr`. The child writes straight to the file, so it keeps working with `--no-wait`.
 - **No elevation.** The child gets the same rights as the caller; RunInvisible cannot get past UAC. For a scheduled task that needs admin rights, tick *Run with highest privileges*.
 - **GUI windows still show.** Only the console is hidden. A message box, form or browser the script opens appears as usual.
