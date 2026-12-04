@@ -41,7 +41,7 @@ VBScript is now deprecated on Windows 11 and Windows Server (Windows logs a `VBS
 - 🫥 **Truly invisible**: GUI-subsystem binary (`/target:winexe`) starting the child with `CREATE_NO_WINDOW`, so no console host, no flash, no focus theft.
 - 🔁 **Exit codes pass through**: waits for the child and returns its exit code, so Task Scheduler and RMM tools see real success or failure. `--no-wait` for fire-and-forget.
 - 🧠 **Picks the right PowerShell**: prefers PowerShell 7 (`pwsh.exe`), honours `#Requires -PSEdition`/`-Version` in the script, and falls back to Windows PowerShell 5.1.
-- 🙅 **Never hangs on a prompt**: scripts run with `-NonInteractive`, so `Read-Host` or a confirmation can't wait forever for a keyboard nobody can see. GUI prompts, such as Windows PowerShell's `Get-Credential` dialog or a message box, still show.
+- 🙅 **Never hangs on a prompt**: the child's input is `NUL` and scripts run with `-NonInteractive`, so `pause`, `set /p`, `Read-Host` or a `[Y/N]` question can't wait forever for a keyboard nobody can see. GUI prompts, such as Windows PowerShell's `Get-Credential` dialog or a message box, still show.
 - 📜 **Runs scripts directly**: `.ps1`, `.bat` and `.cmd` get the right wrapper; anything else is started as-is.
 - 🧷 **Arguments survive**: quoted the way the target parses them: `CommandLineToArgvW` rules for programs and PowerShell, cmd.exe rules for batch files (so `&`, `|` and friends stay text).
 - 📝 **Output to a file**: `--stdout` / `--stderr` (and `--append`), even with `--no-wait`.
@@ -138,6 +138,7 @@ Options go **before** the target. Each can be written as `--name`, `-name` or `/
 | `--stdout <file>` | Write the child's standard output to a file. |
 | `--stderr <file>` | Write the child's error output to a file. The same file as `--stdout` gets both, in order. |
 | `--append` | Add to the `--stdout`/`--stderr` files instead of overwriting them. |
+| `--console-input` | Give the child its hidden console as input instead of `NUL`, for batch files that sleep with `timeout` (see [Things to know](#things-to-know)). A prompt then waits forever. |
 | `--install` | Install RunInvisible (see [Install](#install)). |
 | `--uninstall` | Uninstall RunInvisible. |
 | `--scope machine\|user` | For `--install`/`--uninstall`: all users in Program Files (default, needs admin rights), or the current user only. |
@@ -196,7 +197,8 @@ Every error is also written to the **Application event log**, source `RunInvisib
 
 ## Things to know
 
-- **Console prompts don't wait.** There is no console to type in. `.ps1` scripts run with `-NonInteractive`, so `Read-Host` returns nothing and PowerShell 7's `Get-Credential` fails, instead of waiting forever. GUI prompts aren't affected: Windows PowerShell's `Get-Credential` dialog, message boxes and forms show as usual. A batch file's `pause` or `set /p`, or a program asking `[Y/N]`, still waits, unless you redirect output: with `--stdout`/`--stderr` the child's input is `NUL`, so a prompt reads end-of-input. Better still, use `-Force`, `-Confirm:$false` or parameters.
+- **Console prompts don't wait.** Nobody can type into a hidden console, so the child's standard input is `NUL`: a batch file's `pause` or `set /p`, or a program asking `[Y/N]`, reads end-of-input and carries on (or exits) instead of waiting forever. `.ps1` scripts also run with `-NonInteractive`, so `Read-Host` and PowerShell 7's `Get-Credential` fail. GUI prompts aren't affected: Windows PowerShell's `Get-Credential` dialog, message boxes and forms show as usual. Better still, use `-Force`, `-Confirm:$false` or parameters.
+- **`timeout` doesn't wait either.** With input from `NUL`, a batch file's `timeout /t 10` (with or without `/nobreak`) stops at once with *Input redirection is not supported*, and `choice /t` picks its default at once. Sleep with `ping -n 11 127.0.0.1 >nul` or `powershell -NoProfile -Command Start-Sleep 10` instead, or start the batch file with `--console-input` (then a `pause` waits forever again).
 - **Redirect with options, not `>`.** `RunInvisible.exe script.ps1 > out.txt` doesn't capture anything, because RunInvisible has no console output of its own. Use `--stdout`/`--stderr`. The child writes straight to the file, so it keeps working with `--no-wait`.
 - **No elevation.** The child gets the same rights as the caller; RunInvisible cannot get past UAC. For a scheduled task that needs admin rights, tick *Run with highest privileges*.
 - **GUI windows still show.** Only the console is hidden. A message box, form or browser the script opens appears as usual.

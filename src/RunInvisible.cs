@@ -15,6 +15,8 @@
 // - .bat / .cmd run through cmd.exe, with arguments quoted for cmd.exe.
 // - Waits and returns the child's exit code (--no-wait to fire and forget).
 // - Optional working directory (--cwd) and output redirection (--stdout / --stderr).
+// - The child's standard input is NUL, so a console prompt nobody can see ends instead of
+//   waiting forever (--console-input to give it the hidden console's input instead).
 // - --install / --uninstall into Program Files (or the user profile), listed in
 //   Programs and Features.
 // - Errors go to the Application event log (source "RunInvisible"), without arguments.
@@ -63,6 +65,7 @@ namespace RunInvisible
         public string StdOut;
         public string StdErr;
         public bool Append;
+        public bool ConsoleInput;
         public bool Install;
         public bool Uninstall;
         public string Scope = "machine";
@@ -89,7 +92,7 @@ namespace RunInvisible
 
     static class Program
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
         public const string Name = "RunInvisible";
         public const string Url = "https://github.com/vdepagter/RunInvisible";
 
@@ -133,6 +136,7 @@ namespace RunInvisible
                     case "powershell":
                     case "winps": o.PowerShell = PowerShellPreference.ForceWinPowerShell; break;
                     case "append": o.Append = true; break;
+                    case "console-input": o.ConsoleInput = true; break;
                     case "install": o.Install = true; break;
                     case "uninstall": o.Uninstall = true; break;
                     case "quiet": o.Quiet = true; break;
@@ -236,7 +240,7 @@ namespace RunInvisible
             }
 
             return NativeLauncher.Start(exe, commandArgs, workingDir,
-                FullPathOrNull(o.StdOut), FullPathOrNull(o.StdErr), o.Append, o.Wait, target);
+                FullPathOrNull(o.StdOut), FullPathOrNull(o.StdErr), o.Append, o.ConsoleInput, o.Wait, target);
         }
 
         // --name, --name=value, -name and /name. Returns false for anything that doesn't look like an option.
@@ -603,34 +607,42 @@ namespace RunInvisible
         static extern bool CloseHandle(IntPtr hObject);
 
         public static int Start(string exe, string args, string workingDir, string stdOut, string stdErr,
-            bool append, bool wait, string targetForMessages)
+            bool append, bool consoleInput, bool wait, string targetForMessages)
         {
             bool redirect = stdOut != null || stdErr != null;
+            // Without STARTF_USESTDHANDLES the child reads its hidden console: only for --console-input.
+            bool useStdHandles = redirect || !consoleInput;
             List<IntPtr> handles = new List<IntPtr>();
             try
             {
                 STARTUPINFO si = new STARTUPINFO();
                 si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
 
-                if (redirect)
+                if (useStdHandles)
                 {
-                    // Standard input is NUL: a prompt reads end-of-input instead of waiting forever.
+                    // Standard input is NUL: nobody can type into the hidden console, so a prompt
+                    // (pause, set /p, [Y/N]) reads end-of-input and the child goes on or exits
+                    // instead of waiting forever. A NULL handle makes the child use its console:
+                    // that is --console-input, and the output streams when they aren't redirected.
                     si.dwFlags = STARTF_USESTDHANDLES;
-                    si.hStdInput = Open(handles, "NUL", GENERIC_READ, OPEN_EXISTING);
-                    si.hStdOutput = stdOut != null ? OpenOutput(handles, stdOut, append) : Open(handles, "NUL", GENERIC_WRITE, OPEN_EXISTING);
-                    if (stdErr == null)
-                        si.hStdError = Open(handles, "NUL", GENERIC_WRITE, OPEN_EXISTING);
-                    else if (stdOut != null && string.Equals(stdOut, stdErr, StringComparison.OrdinalIgnoreCase))
-                        si.hStdError = si.hStdOutput;
-                    else
-                        si.hStdError = OpenOutput(handles, stdErr, append);
+                    si.hStdInput = consoleInput ? IntPtr.Zero : Open(handles, "NUL", GENERIC_READ, OPEN_EXISTING);
+                    if (redirect)
+                    {
+                        si.hStdOutput = stdOut != null ? OpenOutput(handles, stdOut, append) : Open(handles, "NUL", GENERIC_WRITE, OPEN_EXISTING);
+                        if (stdErr == null)
+                            si.hStdError = Open(handles, "NUL", GENERIC_WRITE, OPEN_EXISTING);
+                        else if (stdOut != null && string.Equals(stdOut, stdErr, StringComparison.OrdinalIgnoreCase))
+                            si.hStdError = si.hStdOutput;
+                        else
+                            si.hStdError = OpenOutput(handles, stdErr, append);
+                    }
                 }
 
                 string exePart = exe.StartsWith("\"", StringComparison.Ordinal) ? exe : Program.Quote(exe);
                 StringBuilder commandLine = new StringBuilder(args.Length > 0 ? exePart + " " + args : exePart);
 
                 PROCESS_INFORMATION pi;
-                if (!CreateProcessW(null, commandLine, IntPtr.Zero, IntPtr.Zero, redirect, CREATE_NO_WINDOW,
+                if (!CreateProcessW(null, commandLine, IntPtr.Zero, IntPtr.Zero, useStdHandles, CREATE_NO_WINDOW,
                         IntPtr.Zero, workingDir, ref si, out pi))
                 {
                     int err = Marshal.GetLastWin32Error();
